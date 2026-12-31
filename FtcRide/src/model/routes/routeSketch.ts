@@ -1,4 +1,5 @@
-import tripJson from '../../../../source-assets/trip.json';
+import { BAKED_ROUTES } from './routes.baked';
+import type { RouteId } from './routes.data';
 
 /** One straight piece of the small route drawing, in dp. */
 export interface SketchPiece {
@@ -15,10 +16,11 @@ export interface Sketch {
 }
 
 const PIECES = 40;
-const { points } = tripJson;
 
 /** Fits the trip, seen from above, into a box of the given height. */
-export function sketchTrip(height: number): Sketch {
+export function sketchRoute(id: RouteId, height: number): Sketch {
+  const { points: line, pickupIndex } = BAKED_ROUTES[id];
+  const points = line.slice(pickupIndex).map(([x, , z]) => ({ x, y: -z }));
   const xs = points.map(point => point.x);
   const ys = points.map(point => point.y);
   const left = Math.min(...xs);
@@ -41,21 +43,4 @@ export function sketchTrip(height: number): Sketch {
     width: (Math.max(...xs) - left) * scale,
     height,
   };
-}
-
-const ROAD_NAMES: Readonly<Record<string, string>> = {
-  '26160522': 'On Korangi Road',
-  '1223257867': 'Going up to the flyover',
-  '1223256741': 'On the flyover',
-  '96587948': 'On the flyover',
-  '483149615': 'On the loop',
-  '96587957': 'Joining Shahrah-e-Faisal',
-  '1218320320': 'On Shahrah-e-Faisal',
-};
-
-/** The road at a place on the trip, from 0 to 1. */
-export function roadAt(fraction: number): string {
-  const last = points.length - 1;
-  const index = Math.min(Math.max(Math.round(fraction * last), 0), last);
-  return ROAD_NAMES[points[index].way] ?? 'On the way';
 }

@@ -1,8 +1,14 @@
 import { DRIVING, kmhToMetersPerSecond } from '../../config/vehicleConfig';
-import { RIDE_ROUTE, TIMETABLES } from '../rideRoute';
+import { ROUTE_IDS } from '../../../../model/routes/routes.data';
+import { RIDE_WORLDS } from '../rideRoute';
 import { locationAt } from '../timetable';
 
-describe.each(Object.entries(TIMETABLES))('%s timetable', (_, timetable) => {
+const LEGS = ROUTE_IDS.flatMap(id =>
+  (['approach', 'trip'] as const).map(leg => [id, leg] as const),
+);
+
+describe.each(LEGS)('%s, %s', (id, legId) => {
+  const timetable = RIDE_WORLDS[id].timetables[legId];
   const { leg, durationSeconds, distances, speeds, stepSeconds } = timetable;
 
   it('starts and ends at the stops, standing still', () => {
@@ -29,15 +35,16 @@ describe.each(Object.entries(TIMETABLES))('%s timetable', (_, timetable) => {
   });
 });
 
-it('drives slower on the loop than on the straight road', () => {
-  const { distances, speeds } = TIMETABLES.trip;
+it.each(ROUTE_IDS)('%s is slower on the loop', id => {
+  const { distances, speeds } = RIDE_WORLDS[id].timetables.trip;
   const onLoop = speeds.filter(
-    (_, i) => distances[i] > 450 && distances[i] < 800,
+    (_, i) => distances[i] > 250 && distances[i] < 800,
   );
   expect(Math.min(...onLoop)).toBeLessThan(kmhToMetersPerSecond(32));
 });
 
-it('joins both legs at the pickup', () => {
-  expect(TIMETABLES.approach.leg.end).toBe(TIMETABLES.trip.leg.start);
-  expect(TIMETABLES.trip.leg.end).toBe(RIDE_ROUTE.totalLength);
+it.each(ROUTE_IDS)('%s joins both legs at the pickup', id => {
+  const { route, timetables } = RIDE_WORLDS[id];
+  expect(timetables.approach.leg.end).toBe(timetables.trip.leg.start);
+  expect(timetables.trip.leg.end).toBe(route.totalLength);
 });

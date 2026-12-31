@@ -24,9 +24,6 @@ export const PIN_SCALE = { overview: 7, pickup: 1.6, road: 1 } as const;
 /** Continues the ground past the edge of the map. */
 export const GROUND_HEIGHT = -0.6;
 
-/** The pin stands beside the road, to the left of where the vehicle stops. */
-export const PICKUP_PIN = { leftMeters: 3.4, height: 0.15 } as const;
-
 /** Soft shadow under each vehicle, in metres. */
 export const SHADOW_SIZE = {
   car: { width: 3, length: 5 },

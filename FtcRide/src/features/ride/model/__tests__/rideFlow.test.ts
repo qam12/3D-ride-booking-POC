@@ -1,10 +1,11 @@
+import { DEFAULT_ROUTE_ID } from '../../../../model/routes/routes.data';
 import { RIDE_OPTIONS } from '../../../booking/config/bookingConfig';
 import { FREE_WAIT_MS } from '../../config/rideConfig';
 import type { RideEvent, RideFlow } from '../rideFlow';
 import { advanceFlow, NO_RIDE } from '../rideFlow';
 
 const [bike] = RIDE_OPTIONS;
-const request = { option: bike, fare: 100 };
+const request = { routeId: DEFAULT_ROUTE_ID, option: bike, fare: 100 };
 const NOW = 1_000_000;
 
 const play = (events: readonly RideEvent[], from: RideFlow = NO_RIDE) =>

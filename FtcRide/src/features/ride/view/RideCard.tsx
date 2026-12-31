@@ -6,21 +6,28 @@ import {
   formatDuration,
   formatFare,
 } from '../../../shared/format';
-import { CARD_RADIUS, CARD_SHADOW, COLORS, FONTS } from '../../../shared/theme';
+import { ROUTE_PLACES } from '../../../model/routes/places';
+import {
+  CARD_MARGIN,
+  CARD_RADIUS,
+  CARD_SHADOW,
+  COLORS,
+  FONTS,
+} from '../../../shared/theme';
 import { Button } from '../../../shared/ui/Button';
 import { Icon } from '../../../shared/ui/Icon';
+import { RouteSketch } from '../../../shared/ui/RouteSketch';
 import { VehicleImage } from '../../../shared/ui/VehicleImage';
-import { TRIP } from '../../booking/config/bookingConfig';
+import { TRIP_FACTS } from '../../booking/config/bookingConfig';
 import type { RideRequest } from '../../booking/presenter/useBookingPresenter';
 import { metersPerSecondToKmh } from '../../rideMap/config/vehicleConfig';
 import type { DriveProgress } from '../../rideMap/presenter/useRideMapPresenter';
 import { ALMOST_THERE_METERS, FREE_WAIT_MS } from '../config/rideConfig';
 import type { DriverOffer, RideFlow } from '../model/rideFlow';
-import { roadAt } from '../model/tripSketch';
+import { roadAt } from '../model/tripRoads';
 import { useCountdown } from '../presenter/useCountdown';
 import type { RideActions } from '../presenter/useRidePresenter';
 import { Avatar, DriverRow, Plate, VehicleProgress } from './parts';
-import { TripSketch } from './TripSketch';
 
 interface CardProps {
   readonly request: RideRequest;
@@ -50,14 +57,19 @@ function FindingCard({ request, offer, actions }: FindingCardProps) {
   return (
     <View style={[styles.card, styles.gap]}>
       <View style={styles.finding}>
-        <TripSketch fraction={0} height={70} tone="dark" />
+        <RouteSketch
+          fraction={0}
+          height={70}
+          routeId={request.routeId}
+          tone="dark"
+        />
         <View style={styles.grow}>
           <Text style={styles.title}>
             {`Finding your ${request.option.name.toLowerCase()}`}
           </Text>
-          <Text
-            style={styles.muted}
-          >{`Asking drivers near ${TRIP.pickup}`}</Text>
+          <Text style={styles.muted}>
+            {`Asking drivers near ${ROUTE_PLACES[request.routeId].driversNear}`}
+          </Text>
         </View>
       </View>
       {offer && (
@@ -68,7 +80,9 @@ function FindingCard({ request, offer, actions }: FindingCardProps) {
               {`${offer.driver.firstName}, ${formatFare(request.fare)}`}
             </Text>
             <Text style={styles.small}>
-              {`${offer.driver.rating} rating, ${TRIP.pickupTime}`}
+              {`${offer.driver.rating} rating, ${
+                TRIP_FACTS[request.routeId].pickupTime
+              }`}
             </Text>
           </View>
           <Button
@@ -159,7 +173,7 @@ function WaitingCard(props: WaitCardProps) {
         <Text style={styles.small}>
           {isOver
             ? 'Free wait is over.'
-            : `of free wait left on ${TRIP.pickup}.`}
+            : `of free wait left on ${ROUTE_PLACES[request.routeId].waitingOn}.`}
         </Text>
         <Button
           label={isBike ? 'I’m on the bike' : 'I’m in the car'}
@@ -180,14 +194,21 @@ function OnTripCard({ request, offer, progress }: DrivingCardProps) {
   return (
     <View style={[styles.card, styles.trip]}>
       <View style={styles.sketch}>
-        <TripSketch fraction={fraction} height={104} tone="lime" />
+        <RouteSketch
+          fraction={fraction}
+          height={104}
+          routeId={request.routeId}
+          tone="lime"
+        />
       </View>
       <View style={styles.grow}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.strong}>
-          {`${formatDistance(metersLeft)} to ${TRIP.dropOff}`}
+          {`${formatDistance(metersLeft)} to ${
+            ROUTE_PLACES[request.routeId].headingTo
+          }`}
         </Text>
-        <Text style={styles.muted}>{roadAt(fraction)}</Text>
+        <Text style={styles.muted}>{roadAt(request.routeId, fraction)}</Text>
         <Text style={styles.muted}>{speedOf(progress)}</Text>
         <View style={styles.divider} />
         <View style={styles.row}>
@@ -212,13 +233,18 @@ function ArrivedCard({ request, offer, actions }: DriverCardProps) {
     <View style={[styles.card, styles.arrived]}>
       <View style={styles.row}>
         <View style={styles.grow}>
-          <Text
-            style={styles.strong}
-          >{`You’ve arrived at ${TRIP.dropOff}`}</Text>
+          <Text style={styles.strong}>
+            {ROUTE_PLACES[request.routeId].arrived}
+          </Text>
           <Text style={styles.fare}>{formatFare(request.fare)}</Text>
           <Text style={styles.small}>{`Pay ${firstName} in cash`}</Text>
         </View>
-        <TripSketch fraction={1} height={86} tone="dark" />
+        <RouteSketch
+          fraction={1}
+          height={86}
+          routeId={request.routeId}
+          tone="dark"
+        />
       </View>
       <View style={styles.rating}>
         <Text style={[styles.strong, styles.grow]}>{`Rate ${firstName}`}</Text>
@@ -277,11 +303,11 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
     backgroundColor: COLORS.surface,
     borderRadius: CARD_RADIUS,
-    bottom: 10,
-    left: 10,
-    padding: 14,
+    bottom: CARD_MARGIN,
+    left: CARD_MARGIN,
+    padding: 18,
     position: 'absolute',
-    right: 10,
+    right: CARD_MARGIN,
   },
   gap: { gap: 12 },
   row: { alignItems: 'center', flexDirection: 'row' },
@@ -310,12 +336,12 @@ const styles = StyleSheet.create({
   offer: {
     alignItems: 'center',
     backgroundColor: COLORS.lime,
-    borderRadius: 20,
+    borderRadius: 24,
     flexDirection: 'row',
     gap: 10,
     padding: 10,
   },
-  accept: { minHeight: 42 },
+  accept: { minHeight: 48 },
   timer: {
     ...FONTS.strong,
     backgroundColor: COLORS.panel,
@@ -329,7 +355,7 @@ const styles = StyleSheet.create({
   look: {
     alignItems: 'center',
     backgroundColor: COLORS.panel,
-    borderRadius: 18,
+    borderRadius: 24,
     flexDirection: 'row',
     paddingLeft: 14,
     paddingRight: 6,
@@ -349,7 +375,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
   },
-  waitContent: { padding: 14 },
+  waitContent: { padding: 18 },
   countdown: {
     ...FONTS.display,
     color: COLORS.text,
@@ -359,11 +385,11 @@ const styles = StyleSheet.create({
     lineHeight: 92,
   },
   waitButton: { marginTop: 12 },
-  trip: { flexDirection: 'row', gap: 12, padding: 10 },
+  trip: { flexDirection: 'row', gap: 14, padding: 12 },
   sketch: {
     alignItems: 'center',
     backgroundColor: COLORS.panel,
-    borderRadius: 18,
+    borderRadius: 24,
     justifyContent: 'center',
     width: 86,
   },
@@ -378,7 +404,7 @@ const styles = StyleSheet.create({
   rating: {
     alignItems: 'center',
     backgroundColor: COLORS.surface,
-    borderRadius: 18,
+    borderRadius: 24,
     flexDirection: 'row',
     gap: 10,
     paddingHorizontal: 14,

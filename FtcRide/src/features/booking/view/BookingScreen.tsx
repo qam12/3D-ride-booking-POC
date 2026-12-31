@@ -6,6 +6,7 @@ import { BookingFooter } from './BookingFooter';
 import { BookingHeader } from './BookingHeader';
 import { BookingSheet } from './BookingSheet';
 import { FOOTER_HEIGHT, HEADER_BOTTOM, MIN_MAP_WINDOW } from './layout';
+import { RouteSearchPanel } from './RouteSearchPanel';
 import { TripMap } from './TripMap';
 
 interface BookingScreenProps {
@@ -35,11 +36,18 @@ export function BookingScreen(props: BookingScreenProps) {
       testID="booking-screen"
     >
       {showsFlatMap && isMeasured && (
-        <TripMap closing={closing} screen={screen} sheetHeight={sheetHeight} />
+        <TripMap
+          closing={closing}
+          routeId={booking.routeId}
+          screen={screen}
+          sheetHeight={sheetHeight}
+        />
       )}
       <BookingHeader
         isMenuOpen={mapOptions.isMenuOpen}
+        onOpenSearch={booking.search.open}
         onToggleMenu={mapOptions.toggleMenu}
+        routeId={booking.routeId}
       />
       {screen.height > 0 && (
         <BookingSheet
@@ -53,6 +61,9 @@ export function BookingScreen(props: BookingScreenProps) {
         />
       )}
       <BookingFooter booking={booking} />
+      {booking.search.isOpen && (
+        <RouteSearchPanel routeId={booking.routeId} search={booking.search} />
+      )}
     </View>
   );
 }

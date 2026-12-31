@@ -21,7 +21,7 @@ const DEVELOPER_TAPS = 7;
 const NOTES = [
   {
     title: 'Demo data',
-    text: 'Drivers, ratings, number plates, PINs and fares are invented. No ride is booked and nothing is charged.',
+    text: 'Drivers, ratings, number plates, PINs and fares are invented. The photo above the vehicle is a sample. No ride is booked and nothing is charged.',
   },
   {
     title: 'The ride',

@@ -1,23 +1,21 @@
-import approachJson from '../../../../source-assets/approach.json';
-import tripJson from '../../../../source-assets/trip.json';
-import { PICKUP_PIN } from '../config/overlayConfig';
+import { BAKED_ROUTES } from '../../../model/routes/routes.baked';
+import type { RouteId } from '../../../model/routes/routes.data';
 import { DRIVING, kmhToMetersPerSecond } from '../config/vehicleConfig';
-import { createRoute, positionAtDistance } from './route';
+import { createRoute } from './route';
+import type { Timetable } from './timetable';
 import { createTimetable } from './timetable';
-import type { Vec3 } from './types';
+import type { Route, Vec3 } from './types';
 
 export type LegId = 'approach' | 'trip';
 
-/** The approach and the trip as one line, so the pickup has no seam. */
-export const RIDE_ROUTE = createRoute([
-  ...approachJson.points,
-  ...tripJson.points.slice(1),
-]);
-
-const PICKUP_DISTANCE = createRoute(approachJson.points).totalLength;
-
-/** The ride starts past the footbridge, so the camera never touches it. */
-const APPROACH_START_METERS = 30;
+/** Fixed facts about one ride, shared by every frame. */
+export interface RideWorld {
+  /** The approach and the trip as one line, so the pickup has no seam. */
+  readonly route: Route;
+  readonly timetables: Readonly<Record<LegId, Timetable>>;
+  readonly pickup: Vec3;
+  readonly dropOff: Vec3;
+}
 
 const LIMITS = {
   cruiseSpeed: kmhToMetersPerSecond(DRIVING.cruiseSpeedKmh),
@@ -26,38 +24,39 @@ const LIMITS = {
   braking: DRIVING.braking,
 };
 
-export const TIMETABLES = {
-  approach: createTimetable(
-    RIDE_ROUTE,
-    { start: APPROACH_START_METERS, end: PICKUP_DISTANCE },
-    LIMITS,
-  ),
-  trip: createTimetable(
-    RIDE_ROUTE,
-    { start: PICKUP_DISTANCE, end: RIDE_ROUTE.totalLength },
-    LIMITS,
-  ),
-} as const;
+/**
+ * How far along its 180 m approach the driver starts. A footbridge crosses the
+ * first metres of both roads, and the camera must not pass through it.
+ */
+const APPROACH_START_METERS: Readonly<Record<RouteId, number>> = {
+  'korangi-ftc': 10,
+  'gora-korangi': 40,
+};
 
-function besideRoad(distance: number, left: number, height: number): Vec3 {
-  const before = positionAtDistance(RIDE_ROUTE, distance - 1);
-  const after = positionAtDistance(RIDE_ROUTE, distance + 1);
-  const at = positionAtDistance(RIDE_ROUTE, distance);
-  const length = Math.hypot(after[0] - before[0], after[2] - before[2]);
-  return [
-    at[0] + ((after[2] - before[2]) / length) * left,
-    at[1] + height,
-    at[2] - ((after[0] - before[0]) / length) * left,
-  ];
+function createWorld(id: RouteId): RideWorld {
+  const baked = BAKED_ROUTES[id];
+  const route = createRoute(baked.points);
+  const pickupDistance = route.cumulativeDistances[baked.pickupIndex];
+  return {
+    route,
+    timetables: {
+      approach: createTimetable(
+        route,
+        { start: APPROACH_START_METERS[id], end: pickupDistance },
+        LIMITS,
+      ),
+      trip: createTimetable(
+        route,
+        { start: pickupDistance, end: route.totalLength },
+        LIMITS,
+      ),
+    },
+    pickup: baked.pickupPin,
+    dropOff: baked.dropOffPin,
+  };
 }
 
-export const DROP_OFF_SPOT = positionAtDistance(
-  RIDE_ROUTE,
-  RIDE_ROUTE.totalLength,
-);
-
-export const PICKUP_SPOT = besideRoad(
-  PICKUP_DISTANCE,
-  PICKUP_PIN.leftMeters,
-  PICKUP_PIN.height,
-);
+export const RIDE_WORLDS: Readonly<Record<RouteId, RideWorld>> = {
+  'korangi-ftc': createWorld('korangi-ftc'),
+  'gora-korangi': createWorld('gora-korangi'),
+};

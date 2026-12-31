@@ -2,6 +2,7 @@ import { addFrame, isWindowComplete } from '../frameStats';
 import { ribbonMatrix } from '../overlays';
 import { rideWorld } from '../renderThreadWorld';
 import { advanceRide, copyInput } from '../rideFrame';
+import { projectToScreen } from '../../view/camera/project';
 
 /**
  * Lists functions a worklet uses that are not worklets themselves. Those crash
@@ -27,6 +28,7 @@ it.each([
   ['ribbonMatrix', ribbonMatrix],
   ['copyInput', copyInput],
   ['rideWorld', rideWorld],
+  ['projectToScreen', projectToScreen],
 ])('%s only calls worklets', (name, worklet) => {
   expect(findUnsafeCalls(worklet, name)).toEqual([]);
 });

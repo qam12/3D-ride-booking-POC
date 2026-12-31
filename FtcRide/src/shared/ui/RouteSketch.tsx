@@ -1,10 +1,12 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { COLORS } from '../../../shared/theme';
-import type { SketchPiece } from '../model/tripSketch';
-import { sketchTrip } from '../model/tripSketch';
+import { COLORS } from '../theme';
+import type { RouteId } from '../../model/routes/routes.data';
+import type { SketchPiece } from '../../model/routes/routeSketch';
+import { sketchRoute } from '../../model/routes/routeSketch';
 
-interface TripSketchProps {
+interface RouteSketchProps {
+  readonly routeId: RouteId;
   readonly height: number;
   /** The part already driven, from 0 to 1. */
   readonly fraction: number;
@@ -31,8 +33,12 @@ function placeOf(piece: SketchPiece, thickness: number, color: string) {
 }
 
 /** The shape of the trip, drawn from the real route. */
-export function TripSketch({ height, fraction, tone }: TripSketchProps) {
-  const sketch = useMemo(() => sketchTrip(height), [height]);
+export function RouteSketch(props: RouteSketchProps) {
+  const { routeId, height, fraction, tone } = props;
+  const sketch = useMemo(
+    () => sketchRoute(routeId, height),
+    [height, routeId],
+  );
   const { pieces } = sketch;
   const done = Math.round(fraction * pieces.length);
   const driven = pieces.slice(0, done);

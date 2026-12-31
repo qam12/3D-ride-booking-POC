@@ -1,7 +1,8 @@
 import React from 'react';
 import type { LayoutRectangle } from 'react-native';
 import { Animated, StyleSheet } from 'react-native';
-import { TRIP_MAP } from '../config/bookingConfig';
+import type { RouteId } from '../../../model/routes/routes.data';
+import { TRIP_MAP_METERS, TRIP_MAPS } from '../config/bookingConfig';
 import { placeMap } from '../model/mapPlacement';
 import {
   FOOTER_HEIGHT,
@@ -11,6 +12,7 @@ import {
 } from './layout';
 
 interface TripMapProps {
+  readonly routeId: RouteId;
   readonly screen: Pick<LayoutRectangle, 'width' | 'height'>;
   readonly sheetHeight: number;
   /** 0 when the sheet is open, 1 when it is closed. */
@@ -21,14 +23,15 @@ const ROUTE_MARGIN = 18;
 const SIDE_MARGIN = 32;
 
 function placementAbove(
+  routeId: RouteId,
   sheetHeight: number,
   { width, height }: TripMapProps['screen'],
 ) {
   const sheetTop = height - FOOTER_HEIGHT - sheetHeight;
   const top = HEADER_BOTTOM + ROUTE_MARGIN;
   return placeMap(
-    TRIP_MAP.sizeMeters,
-    TRIP_MAP.route,
+    TRIP_MAP_METERS,
+    TRIP_MAPS[routeId].route,
     {
       left: SIDE_MARGIN,
       top,
@@ -45,10 +48,11 @@ function placementAbove(
 }
 
 /** A still image that zooms with the sheet, so the route is never hidden. */
-export function TripMap({ screen, sheetHeight, closing }: TripMapProps) {
-  const open = placementAbove(sheetHeight, screen);
-  const closed = placementAbove(SHEET_PEEK, screen);
-  const size = TRIP_MAP.sizeMeters * closed.scale;
+export function TripMap(props: TripMapProps) {
+  const { routeId, screen, sheetHeight, closing } = props;
+  const open = placementAbove(routeId, sheetHeight, screen);
+  const closed = placementAbove(routeId, SHEET_PEEK, screen);
+  const size = TRIP_MAP_METERS * closed.scale;
   const between = (from: number, to: number) =>
     closing.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   const shrink = open.scale / closed.scale;
@@ -58,7 +62,8 @@ export function TripMap({ screen, sheetHeight, closing }: TripMapProps) {
   return (
     <Animated.Image
       accessibilityLabel="Map of the trip around the FTC Flyover"
-      source={require('../assets/trip_map.png')}
+      fadeDuration={0}
+      source={TRIP_MAPS[routeId].source}
       style={[
         styles.map,
         {

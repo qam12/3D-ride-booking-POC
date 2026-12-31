@@ -25,9 +25,11 @@ function App() {
 
   const { phase, rideNumber, request } = ride.flow;
   const bookedVehicle = request?.option.id ?? booking.selected.id;
+  const routeId = request?.routeId ?? booking.routeId;
   const rideScene = useMemo(
-    () => sceneForPhase(phase, rideNumber, bookedVehicle, isFlat),
-    [bookedVehicle, isFlat, phase, rideNumber],
+    () =>
+      sceneForPhase(phase, rideNumber, bookedVehicle, routeId, isFlat),
+    [bookedVehicle, isFlat, phase, rideNumber, routeId],
   );
   const isDeveloping = page === 'developer';
   const scene = isDeveloping ? developer.scene : rideScene;
@@ -83,6 +85,7 @@ function App() {
           actions={actions}
           flow={ride.flow}
           mapOptions={mapOptions}
+          marker={map.marker}
           progress={map.progress}
         />
       )}

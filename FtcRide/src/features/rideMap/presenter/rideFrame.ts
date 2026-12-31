@@ -1,12 +1,14 @@
+import type { RouteId } from '../../../model/routes/routes.data';
+import { DEFAULT_ROUTE_ID } from '../../../model/routes/routes.data';
 import type { VehicleId } from '../config/assetConfig';
 import { VEHICLE_ASSETS } from '../config/assetConfig';
 import type { CameraView } from '../config/cameraConfig';
 import { ORBIT } from '../config/cameraConfig';
+import { MARKER_HEIGHT } from '../config/vehicleConfig';
 import { clamp } from '../model/math';
-import type { LegId } from '../model/rideRoute';
-import type { Timetable } from '../model/timetable';
+import type { LegId, RideWorld } from '../model/rideRoute';
 import { locationAt } from '../model/timetable';
-import type { Route, Vec3, VehiclePose } from '../model/types';
+import type { Vec3, VehiclePose } from '../model/types';
 import { poseAtDistance } from '../model/vehiclePose';
 import {
   applyOrbit,
@@ -14,6 +16,8 @@ import {
   blendShots,
   shotFor,
 } from '../view/camera/shots';
+import type { ScreenPoint } from '../view/camera/project';
+import { projectToScreen } from '../view/camera/project';
 import type { RibbonStretch, RingPulse } from './overlays';
 import { ribbonStretch, ringPulse } from './overlays';
 
@@ -22,6 +26,7 @@ export interface SceneRequest {
   /** A new number places the camera directly, without a move from the last ride. */
   readonly rideNumber: number;
   readonly vehicleId: VehicleId;
+  readonly routeId: RouteId;
   readonly view: CameraView;
   readonly leg: LegId;
   readonly isDriving: boolean;
@@ -29,6 +34,8 @@ export interface SceneRequest {
   /** 1 is real time. */
   readonly playbackSpeed: number;
   readonly showsPin: boolean;
+  /** Draws the exact driving line on the road, to check it. */
+  readonly showsPath: boolean;
 }
 
 /** Running totals, so the render thread can never lose or repeat a gesture. */
@@ -50,6 +57,7 @@ export type RideInput = SceneRequest & GestureInput;
  */
 export interface RideFrameState {
   readonly rideNumber: number;
+  readonly routeId: RouteId;
   readonly leg: LegId;
   readonly legSeconds: number;
   readonly view: CameraView;
@@ -87,17 +95,16 @@ export interface RideFrame {
   readonly hasArrived: boolean;
   readonly ribbon: RibbonStretch | null;
   readonly ring: RingPulse | null;
+  /** Just above the waiting vehicle; null when nothing marks it. */
+  readonly marker: ScreenPoint | null;
   readonly showsPin: boolean;
   readonly showsRoute: boolean;
+  readonly showsPath: boolean;
+  readonly routeId: RouteId;
+  readonly pickup: Vec3;
+  readonly dropOff: Vec3;
   /** True when the next frame would look the same. */
   readonly isStill: boolean;
-}
-
-/** Fixed facts about the ride, shared by every frame. */
-export interface RideWorld {
-  readonly route: Route;
-  readonly pickup: Vec3;
-  readonly timetables: Readonly<Record<LegId, Timetable>>;
 }
 
 /** Longest step for one frame, so resuming from background does not jump. */
@@ -107,12 +114,14 @@ export function createInput(vehicleId: VehicleId): RideInput {
   return {
     rideNumber: 0,
     vehicleId,
+    routeId: DEFAULT_ROUTE_ID,
     view: 'overview',
     leg: 'approach',
     isDriving: false,
     isVisible: false,
     playbackSpeed: 1,
     showsPin: false,
+    showsPath: false,
     dragX: 0,
     dragY: 0,
     zoom: 1,
@@ -130,12 +139,14 @@ export function copyInput(input: RideInput): RideInput {
   return {
     rideNumber: input.rideNumber,
     vehicleId: input.vehicleId,
+    routeId: input.routeId,
     view: input.view,
     leg: input.leg,
     isDriving: input.isDriving,
     isVisible: input.isVisible,
     playbackSpeed: input.playbackSpeed,
     showsPin: input.showsPin,
+    showsPath: input.showsPath,
     dragX: input.dragX,
     dragY: input.dragY,
     zoom: input.zoom,
@@ -146,6 +157,7 @@ export function copyInput(input: RideInput): RideInput {
 
 export const INITIAL_FRAME_STATE: RideFrameState = {
   rideNumber: -1,
+  routeId: DEFAULT_ROUTE_ID,
   leg: 'approach',
   legSeconds: 0,
   view: 'overview',
@@ -236,8 +248,9 @@ export function advanceRide(
   'worklet';
   const seconds = clamp(elapsedSeconds, 0, MAX_STEP_SECONDS);
   const isNewRide = input.rideNumber !== state.rideNumber;
-  const isNewLeg = isNewRide || input.leg !== state.leg;
-  const isNewView = isNewRide || input.view !== state.view;
+  const isNewRoute = input.routeId !== state.routeId;
+  const isNewLeg = isNewRide || isNewRoute || input.leg !== state.leg;
+  const isNewView = isNewRide || isNewRoute || input.view !== state.view;
 
   const timetable = world.timetables[input.leg];
   const legSeconds = Math.min(
@@ -254,6 +267,7 @@ export function advanceRide(
   const orbit = advanceOrbit(state, input, seconds);
   const shot = shotFor(
     input.view,
+    input.routeId,
     world.route,
     distance,
     world.pickup,
@@ -277,10 +291,20 @@ export function advanceRide(
       : shot;
   const { eye, target } = applyOrbit(blended, orbit);
 
+  // `wait` follows `meet` with the same camera, so the marker can stay.
+  const isMarked =
+    input.view === 'wait' || (input.view === 'meet' && viewSeconds >= blend);
+  const roof: Vec3 = [
+    pose.position[0],
+    pose.position[1] + MARKER_HEIGHT[input.vehicleId],
+    pose.position[2],
+  ];
+
   const isUnderWay = input.isDriving && !hasArrived;
   return {
     state: {
       rideNumber: input.rideNumber,
+      routeId: input.routeId,
       leg: input.leg,
       legSeconds,
       view: input.view,
@@ -317,8 +341,13 @@ export function advanceRide(
       ? ribbonStretch(distance + axles.front, timetable.leg.end, legSeconds)
       : null,
     ring: input.view === 'pickup' ? ringPulse(viewSeconds) : null,
+    marker: isMarked ? projectToScreen(eye, target, roof) : null,
     showsPin: input.showsPin,
     showsRoute: input.view === 'overview',
+    showsPath: input.showsPath,
+    routeId: input.routeId,
+    pickup: world.pickup,
+    dropOff: world.dropOff,
     isStill:
       input.view === 'overview' && viewSeconds > blend && isOrbitSettled(orbit),
   };

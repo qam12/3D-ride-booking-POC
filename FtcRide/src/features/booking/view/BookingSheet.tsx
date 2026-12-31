@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { COLORS, FONTS } from '../../../shared/theme';
-import { MAP_CREDIT } from '../config/bookingConfig';
+import { MAP_CREDIT, TRIP_FACTS } from '../config/bookingConfig';
 import type { BookingPresenter } from '../presenter/useBookingPresenter';
 import { FareRuler } from './FareRuler';
 import {
@@ -87,6 +87,7 @@ export function BookingSheet(props: BookingSheetProps) {
                   isSelected={option.id === booking.selected.id}
                   onSelect={() => booking.selectOption(option.id)}
                   option={option}
+                  pickupTime={TRIP_FACTS[booking.routeId].pickupTime}
                 />
               ))}
             </View>
@@ -135,6 +136,7 @@ const styles = StyleSheet.create({
     width: 36,
   },
   list: { flexShrink: 1 },
-  options: { gap: 14, paddingHorizontal: 16 },
+  // The top leaves room for the vehicles, which rise above their tiles.
+  options: { gap: 14, paddingHorizontal: 16, paddingTop: 14 },
   tiles: { flexDirection: 'row', gap: 10 },
 });

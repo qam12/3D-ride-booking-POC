@@ -7,8 +7,11 @@ export function formatDistance(meters: number): string {
     Math.ceil(Math.max(meters, 0) / ROUND_TO_METERS) * ROUND_TO_METERS;
   return rounded < METERS_PER_KILOMETER
     ? `${rounded} m`
-    : `${(rounded / METERS_PER_KILOMETER).toFixed(1)} km`;
+    : formatKilometers(rounded);
 }
+
+export const formatKilometers = (meters: number) =>
+  `${(meters / METERS_PER_KILOMETER).toFixed(1)} km`;
 
 /** Whole minutes, never less than one. */
 export function formatDuration(seconds: number): string {

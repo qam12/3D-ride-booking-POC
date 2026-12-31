@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { CARD_SHADOW, COLORS } from '../theme';
+import { CARD_SHADOW, COLORS, FLOATING_BUTTON } from '../theme';
 import type { IconName } from './Icon';
 import { Icon } from './Icon';
 
@@ -11,10 +11,12 @@ interface RoundButtonProps {
   /** Floating buttons sit on the map, the others inside a card. */
   readonly isFloating?: boolean;
   readonly isActive?: boolean;
+  readonly isLarge?: boolean;
 }
 
 export function RoundButton(props: RoundButtonProps) {
   const { icon, label, onPress, isFloating = false, isActive = false } = props;
+  const { isLarge = isFloating } = props;
   return (
     <Pressable
       accessibilityLabel={label}
@@ -24,11 +26,12 @@ export function RoundButton(props: RoundButtonProps) {
       onPress={onPress}
       style={[
         styles.button,
+        isLarge && styles.large,
         isFloating && styles.floating,
         isActive && styles.active,
       ]}
     >
-      <Icon name={icon} size={isFloating ? 22 : 20} />
+      <Icon name={icon} size={isLarge ? 24 : 20} />
     </Pressable>
   );
 }
@@ -37,16 +40,12 @@ const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
     backgroundColor: COLORS.panel,
-    borderRadius: 23,
+    borderRadius: FLOATING_BUTTON / 2,
     height: 44,
     justifyContent: 'center',
     width: 44,
   },
-  floating: {
-    ...CARD_SHADOW,
-    backgroundColor: COLORS.surface,
-    height: 46,
-    width: 46,
-  },
+  large: { height: FLOATING_BUTTON, width: FLOATING_BUTTON },
+  floating: { ...CARD_SHADOW, backgroundColor: COLORS.surface },
   active: { backgroundColor: COLORS.lime },
 });

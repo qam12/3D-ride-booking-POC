@@ -34,15 +34,15 @@ export function Button(props: ButtonProps) {
 const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
-    borderRadius: 27,
+    borderRadius: 32,
     flexDirection: 'row',
     justifyContent: 'center',
-    minHeight: 54,
-    paddingHorizontal: 18,
+    minHeight: 62,
+    paddingHorizontal: 24,
   },
   lime: { backgroundColor: COLORS.lime },
   dark: { backgroundColor: COLORS.dark },
   plain: { backgroundColor: COLORS.panel },
-  label: { ...FONTS.strong, color: COLORS.text, fontSize: 16 },
+  label: { ...FONTS.strong, color: COLORS.text, fontSize: 17 },
   darkLabel: { color: COLORS.onDark },
 });

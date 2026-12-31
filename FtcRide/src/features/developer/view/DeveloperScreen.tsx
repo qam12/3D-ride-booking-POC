@@ -34,6 +34,10 @@ function Choices<T extends string | number>(props: ChoicesProps<T>) {
   );
 }
 
+const ROUTES = [
+  { label: 'Korangi → FTC', value: 'korangi-ftc' },
+  { label: 'Gora → Korangi', value: 'gora-korangi' },
+] as const;
 const VEHICLES = [
   { label: 'Car', value: 'car' },
   { label: 'Bike', value: 'bike' },
@@ -43,6 +47,7 @@ const LEGS = [
   { label: 'Trip', value: 'trip' },
 ] as const;
 const VIEWS = [
+  { label: 'Whole', value: 'overview' },
   { label: 'Chase', value: 'chase' },
   { label: 'Pickup', value: 'pickup' },
   { label: 'Meet', value: 'meet' },
@@ -83,6 +88,11 @@ export function DeveloperScreen(props: DeveloperScreenProps) {
     <View style={styles.panel}>
       <Text style={styles.stats}>{formatStats(frameStats)}</Text>
       <Choices
+        onSelect={developer.setRoute}
+        options={ROUTES}
+        selected={scene.routeId}
+      />
+      <Choices
         onSelect={developer.setVehicleId}
         options={VEHICLES}
         selected={scene.vehicleId}
@@ -108,6 +118,13 @@ export function DeveloperScreen(props: DeveloperScreenProps) {
           onPress={developer.togglePlay}
           style={styles.choice}
           variant="plain"
+        />
+        <Button
+          isSelected={scene.showsPath}
+          label="Path"
+          onPress={developer.togglePath}
+          style={styles.choice}
+          variant={scene.showsPath ? 'lime' : 'plain'}
         />
         <Button
           label="Restart"

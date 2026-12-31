@@ -1,3 +1,4 @@
+import type { RouteId } from '../../../model/routes/routes.data';
 import type { VehicleId } from '../../rideMap/config/assetConfig';
 import { DEMO_SPEED } from '../../rideMap/config/vehicleConfig';
 import type { SceneRequest } from '../../rideMap/presenter/rideFrame';
@@ -65,6 +66,7 @@ export function sceneForPhase(
   phase: RidePhase,
   rideNumber: number,
   vehicleId: VehicleId,
+  routeId: RouteId,
   hidesOverview: boolean,
 ): SceneRequest {
   const scene = SCENES[phase];
@@ -73,6 +75,8 @@ export function sceneForPhase(
     isVisible: scene.isVisible && !(hidesOverview && phase === 'idle'),
     rideNumber,
     vehicleId,
+    routeId,
+    showsPath: false,
     playbackSpeed: DEMO_SPEED,
   };
 }

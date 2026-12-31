@@ -1,19 +1,22 @@
 // Builds the two generated models in app-assets/. The originals in
 // source-assets/ are only read.
 //   ftc-map-light.glb  the map in the app's off-white colours, no textures
-//   ride-overlays.glb  blue ribbon, pickup ring, pickup pin, vehicle shadow
-// Usage: node scripts/buildRideAssets.mjs
+//   ride-overlays.glb  lines along both routes, pins, pickup ring, vehicle shadow
+// Usage: npm run assets
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
+import { BAKED_ROUTES } from '../src/model/routes/routes.baked.ts';
 
 const projectPath = name => fileURLToPath(new URL(`../${name}`, import.meta.url));
 const readJson = name => JSON.parse(readFileSync(projectPath(name), 'utf8'));
 
 const RIBBON_WIDTH_METERS = 3;
 const RIBBON_LIFT_METERS = 0.05;
-const BLUE = '#1467ff';
+const BLUE = '#3080ff';
 const LIME = '#b4e636';
+/** The driving line, for the developer screen. */
+const PATH = { colour: '#ff2bd6', width: 0.3, lift: 0.12, dotEvery: 5, dotRadius: 0.45, dotSides: 10 };
 const NEAR_BLACK = '#14170f';
 /** The route as seen from high above, on the booking screen. */
 const ROUTE_LINE = { width: 8, outline: 13, lift: 1.5 };
@@ -165,8 +168,18 @@ const shadowTexture = () =>
 
 // --- Overlay shapes, in GLB axes: Y up, north is -Z ---
 
-const routePoints = name =>
-  readJson(`source-assets/${name}.json`).points.map(p => [p.x, p.z, -p.y]);
+/** One thin line with dots, so the driving line can be checked by eye. */
+function pathShape(points) {
+  const shape = stripShape(points, PATH.width, PATH.lift);
+  points.filter((_, i) => i % PATH.dotEvery === 0).forEach(([x, y, z]) => {
+    const dot = discShape(PATH.dotSides);
+    const first = shape.positions.length;
+    shape.positions.push(...dot.positions.map(p => [x + p[0] * PATH.dotRadius, y + PATH.lift + 0.02, z + p[2] * PATH.dotRadius]));
+    shape.normals.push(...dot.normals);
+    shape.indices.push(...dot.indices.map(index => first + index));
+  });
+  return { positions: shape.positions, normals: shape.normals, indices: shape.indices };
+}
 
 /** A flat strip along a line. */
 function stripShape(points, width, lift) {
@@ -194,13 +207,12 @@ function stripShape(points, width, lift) {
 }
 
 /** A flat disc with its centre at the origin. */
-function discShape() {
-  const SEGMENTS = 48;
-  const rim = Array.from({ length: SEGMENTS }, (_, i) => (i / SEGMENTS) * Math.PI * 2);
+function discShape(sides = 48) {
+  const rim = Array.from({ length: sides }, (_, i) => (i / sides) * Math.PI * 2);
   return {
     positions: [[0, 0, 0], ...rim.map(angle => [Math.cos(angle), 0, Math.sin(angle)])],
-    normals: Array(SEGMENTS + 1).fill([0, 1, 0]),
-    indices: rim.flatMap((_, i) => [0, ((i + 1) % SEGMENTS) + 1, i + 1]),
+    normals: Array(sides + 1).fill([0, 1, 0]),
+    indices: rim.flatMap((_, i) => [0, ((i + 1) % sides) + 1, i + 1]),
   };
 }
 
@@ -300,23 +312,54 @@ function buildOverlays() {
     });
     return accessors.length - 1;
   };
-  const trip = routePoints('trip');
-  const wholeRide = [...routePoints('approach'), ...trip.slice(1)];
   const shapes = {
-    Ribbon: stripShape(wholeRide, RIBBON_WIDTH_METERS, RIBBON_LIFT_METERS),
     Ring: ringShape(),
     Pin: pinShape(),
     Shadow: shadowShape(),
     Disc: discShape(),
     EndPin: pinShape(),
-    RouteOutline: stripShape(trip, ROUTE_LINE.outline, ROUTE_LINE.lift),
-    RouteLine: stripShape(trip, ROUTE_LINE.width, ROUTE_LINE.lift + 0.5),
     Ground: groundShape(),
+    ...Object.fromEntries(Object.entries(BAKED_ROUTES).flatMap(([id, { points, pickupIndex }]) => {
+      const trip = points.slice(pickupIndex);
+      return [
+        [`Ribbon-${id}`, stripShape(points, RIBBON_WIDTH_METERS, RIBBON_LIFT_METERS)],
+        [`RouteOutline-${id}`, stripShape(trip, ROUTE_LINE.outline, ROUTE_LINE.lift)],
+        [`RouteLine-${id}`, stripShape(trip, ROUTE_LINE.width, ROUTE_LINE.lift + 0.5)],
+        [`Path-${id}`, pathShape(points)],
+      ];
+    })),
   };
-  const meshes = Object.entries(shapes).map(([name, shape], material) => ({
+  const unlit = (name, pbr) => ({
+    name,
+    alphaMode: 'BLEND',
+    doubleSided: true,
+    extensions: { KHR_materials_unlit: {} },
+    pbrMetallicRoughness: { metallicFactor: 0, ...pbr },
+  });
+  const lit = (name, colour) => ({
+    name,
+    doubleSided: true,
+    pbrMetallicRoughness: { baseColorFactor: linearColor(colour), metallicFactor: 0, roughnessFactor: 0.6 },
+  });
+  const opaque = (name, colour) => ({ ...unlit(name, { baseColorFactor: linearColor(colour) }), alphaMode: 'OPAQUE' });
+  const materials = [
+    unlit('Ring', { baseColorFactor: linearColor(LIME) }),
+    lit('Pin', LIME),
+    unlit('Shadow', { baseColorTexture: { index: 1 } }),
+    unlit('Disc', { baseColorFactor: linearColor(LIME, 0.3) }),
+    lit('EndPin', NEAR_BLACK),
+    { ...lit('Ground', '#ffffff'), pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 } },
+    ...Object.keys(BAKED_ROUTES).flatMap(id => [
+      unlit(`Ribbon-${id}`, { baseColorTexture: { index: 0 } }),
+      opaque(`RouteOutline-${id}`, NEAR_BLACK),
+      opaque(`RouteLine-${id}`, LIME),
+      opaque(`Path-${id}`, PATH.colour),
+    ]),
+  ];
+  const meshes = Object.entries(shapes).map(([name, shape]) => ({
     name,
     primitives: [{
-      material,
+      material: materials.findIndex(material => material.name === name),
       attributes: {
         POSITION: addVectors(shape.positions, 'VEC3'),
         NORMAL: addVectors(shape.normals, 'VEC3'),
@@ -326,13 +369,6 @@ function buildOverlays() {
     }],
   }));
   const images = [ribbonTexture(), shadowTexture()].map(bytes => ({ mimeType: 'image/png', bufferView: addBytes(bytes) }));
-  const unlit = (name, pbr) => ({
-    name,
-    alphaMode: 'BLEND',
-    doubleSided: true,
-    extensions: { KHR_materials_unlit: {} },
-    pbrMetallicRoughness: { metallicFactor: 0, ...pbr },
-  });
   const CLAMP = 33071;
   const LINEAR = 9729;
   writeGlb('ride-overlays.glb', {
@@ -342,17 +378,7 @@ function buildOverlays() {
     scenes: [{ nodes: meshes.map((_, i) => i) }],
     nodes: meshes.map(({ name }, mesh) => ({ name, mesh })),
     meshes,
-    materials: [
-      unlit('Ribbon', { baseColorTexture: { index: 0 } }),
-      unlit('Ring', { baseColorFactor: linearColor(LIME) }),
-      { name: 'Pin', doubleSided: true, pbrMetallicRoughness: { baseColorFactor: linearColor(LIME), metallicFactor: 0, roughnessFactor: 0.6 } },
-      unlit('Shadow', { baseColorTexture: { index: 1 } }),
-      unlit('Disc', { baseColorFactor: linearColor(LIME, 0.3) }),
-      { name: 'EndPin', doubleSided: true, pbrMetallicRoughness: { baseColorFactor: linearColor(NEAR_BLACK), metallicFactor: 0, roughnessFactor: 0.6 } },
-      { ...unlit('RouteOutline', { baseColorFactor: linearColor(NEAR_BLACK) }), alphaMode: 'OPAQUE' },
-      { ...unlit('RouteLine', { baseColorFactor: linearColor(LIME) }), alphaMode: 'OPAQUE' },
-      { name: 'Ground', doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 } },
-    ],
+    materials,
     samplers: [{ magFilter: LINEAR, minFilter: LINEAR, wrapS: CLAMP, wrapT: CLAMP }],
     textures: images.map((_, source) => ({ source, sampler: 0 })),
     images,

@@ -2,15 +2,15 @@ import { StatusBar } from 'react-native';
 
 /** The one look shared by every screen. */
 export const COLORS = {
-  text: '#14170f',
-  mutedText: '#62665a',
+  text: '#12170c',
+  mutedText: '#59604f',
   surface: '#ffffff',
-  panel: '#f1f3e8',
-  border: '#e4e7d8',
+  panel: '#f0f4e6',
+  border: '#e4e9d8',
   track: '#e2e6d4',
   tick: '#c3c8b4',
-  lime: '#c8f250',
-  dark: '#14170f',
+  lime: '#c0f11c',
+  dark: '#12170c',
   onDark: '#ffffff',
   mapBackdrop: '#efede8',
 } as const;
@@ -25,8 +25,12 @@ export const FONTS = {
   body: { fontFamily: 'Inter', fontWeight: '400' },
 } as const;
 
-export const CARD_RADIUS = 26;
-export const SCREEN_MARGIN = 14;
+export const CARD_RADIUS = 34;
+/** Space around the cards that float over the bottom of the map. */
+export const CARD_MARGIN = 12;
+/** Space beside the controls at the top. */
+export const SCREEN_MARGIN = 16;
+export const FLOATING_BUTTON = 52;
 /** The map runs behind the status bar; controls start below it. */
 export const TOP_INSET = (StatusBar.currentHeight ?? 0) + 10;
 

@@ -1,13 +1,6 @@
 /** A point or direction in GLB world space: metres, Y-up, north is -Z. */
 export type Vec3 = readonly [x: number, y: number, z: number];
 
-/** A point as exported by Blender: metres, Z-up, north is +Y. */
-export interface BlenderPoint {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-}
-
 export interface Route {
   readonly points: readonly Vec3[];
   /** Distance from the start to each point, in metres. */

@@ -4,6 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   CARD_SHADOW,
   COLORS,
+  FLOATING_BUTTON,
   FONTS,
   SCREEN_MARGIN,
   TOP_INSET,
@@ -115,7 +116,7 @@ const styles = StyleSheet.create({
     padding: 14,
     position: 'absolute',
     right: SCREEN_MARGIN,
-    top: TOP_INSET + 54,
+    top: TOP_INSET + FLOATING_BUTTON + 8,
     width: 226,
   },
   title: { ...FONTS.strong, color: COLORS.text, fontSize: 13 },

@@ -1,3 +1,5 @@
+import type { VehicleId } from './assetConfig';
+
 /** How the vehicle drives. Speeds shown in the app come from here. */
 export const DRIVING = {
   cruiseSpeedKmh: 40,
@@ -6,6 +8,12 @@ export const DRIVING = {
   acceleration: 1.6,
   braking: 1.6,
 } as const;
+
+/** Just above the roof or the rider, where the marker points. In metres. */
+export const MARKER_HEIGHT: Readonly<Record<VehicleId, number>> = {
+  car: 1.9,
+  bike: 2,
+};
 
 /** Plays the ride faster than real time, so the demo stays short. */
 export const DEMO_SPEED = 1.5;

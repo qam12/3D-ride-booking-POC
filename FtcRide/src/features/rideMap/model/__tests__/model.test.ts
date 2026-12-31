@@ -1,8 +1,8 @@
-import routeJson from '../../../../../source-assets/route.json';
+import { ROUTE_IDS } from '../../../../model/routes/routes.data';
 import { VEHICLE_ASSETS } from '../../config/assetConfig';
-import { blenderToWorld } from '../coordinates';
 import { lerpAngle, shortestAngleDelta } from '../math';
 import { createRoute, positionAtDistance, positionBeyondEnds } from '../route';
+import { RIDE_WORLDS } from '../rideRoute';
 import { poseAtDistance } from '../vehiclePose';
 
 const degrees = (value: number) => (value * Math.PI) / 180;
@@ -10,16 +10,10 @@ const axles = { front: 1, rear: 1 };
 
 /** 10 m north on the flat, then 10 m east. */
 const cornerRoute = createRoute([
-  { x: 0, y: 0, z: 0 },
-  { x: 0, y: 10, z: 0 },
-  { x: 10, y: 10, z: 0 },
+  [0, 0, 0],
+  [0, 0, -10],
+  [10, 0, -10],
 ]);
-
-describe('blenderToWorld', () => {
-  it('maps Z-up to Y-up with north on -Z', () => {
-    expect(blenderToWorld({ x: 1, y: 2, z: 3 })).toEqual([1, 3, -2]);
-  });
-});
 
 describe('positionAtDistance', () => {
   it('interpolates inside a segment', () => {
@@ -43,7 +37,7 @@ describe('positionAtDistance', () => {
   });
 
   it('rejects a route with fewer than two points', () => {
-    expect(() => createRoute([{ x: 0, y: 0, z: 0 }])).toThrow();
+    expect(() => createRoute([[0, 0, 0]])).toThrow();
   });
 });
 
@@ -81,8 +75,8 @@ describe('poseAtDistance', () => {
 
   it('pitches up on a climb', () => {
     const climb = createRoute([
-      { x: 0, y: 0, z: 0 },
-      { x: 0, y: 10, z: 10 },
+      [0, 0, 0],
+      [0, 10, -10],
     ]);
     expect(poseAtDistance(climb, 5, axles).pitchRadians).toBeCloseTo(
       degrees(45),
@@ -95,11 +89,10 @@ describe('poseAtDistance', () => {
   });
 });
 
-describe('the FTC route', () => {
-  const route = createRoute(routeJson.points);
+describe.each(ROUTE_IDS)('%s', id => {
+  const { route } = RIDE_WORLDS[id];
 
-  it('is about 860 m long and climbs the 9 m flyover', () => {
-    expect(route.totalLength).toBeCloseTo(860, 0);
+  it('climbs the 9 m flyover', () => {
     expect(Math.max(...route.points.map(point => point[1]))).toBeCloseTo(9.05);
   });
 

@@ -5,7 +5,7 @@ import {
   LOAD_DELAY_MS,
   MODEL_LOAD_TIMEOUT_MS,
 } from '../config/sceneConfig';
-import { TIMETABLES } from '../model/rideRoute';
+import { RIDE_WORLDS } from '../model/rideRoute';
 import type { Gesture } from '../view/camera/gesture';
 import type { FrameStats, FrameWindow } from './frameStats';
 import {
@@ -22,6 +22,7 @@ import {
   INITIAL_FRAME_STATE,
 } from './rideFrame';
 import { rideWorld } from './renderThreadWorld';
+import { useVehicleMarker } from './useVehicleMarker';
 
 export type LoadState = 'waiting' | 'loading' | 'ready' | 'failed';
 
@@ -36,8 +37,11 @@ export interface DriveProgress {
 
 const REPORT_INTERVAL_SECONDS = 0.25;
 
-function progressAtStart(leg: SceneRequest['leg']): DriveProgress {
-  const timetable = TIMETABLES[leg];
+function progressAtStart({
+  routeId,
+  leg,
+}: Pick<SceneRequest, 'routeId' | 'leg'>): DriveProgress {
+  const timetable = RIDE_WORLDS[routeId].timetables[leg];
   return {
     metersLeft: timetable.leg.end - timetable.leg.start,
     secondsLeft: timetable.durationSeconds,
@@ -66,7 +70,7 @@ export function useRideMapPresenter(
   const [attempt, setAttempt] = useState(0);
   const [report, setReport] = useState({
     key: '',
-    progress: progressAtStart('approach'),
+    progress: progressAtStart(request),
   });
   const [frameStats, setFrameStats] = useState<FrameStats | null>(null);
   /** Null while nothing is loading. */
@@ -79,6 +83,7 @@ export function useRideMapPresenter(
   const arrivedKey = useSharedValue('');
   const quietFrames = useSharedValue(0);
   const wasHidden = useSharedValue(true);
+  const { marker, trackMarker } = useVehicleMarker();
   const inputRef = useRef(createInput(request.vehicleId));
   const resumeRef = useRef<(() => void) | null>(null);
 
@@ -175,8 +180,8 @@ export function useRideMapPresenter(
   const advanceFrame = useCallback(
     (elapsedSeconds: number): RideFrame => {
       'worklet';
-      const world = rideWorld();
       const current = copyInput(input.value);
+      const world = rideWorld(current.routeId);
       const frame = advanceRide(
         frameState.value,
         current,
@@ -184,6 +189,7 @@ export function useRideMapPresenter(
         world,
       );
       frameState.value = frame.state;
+      trackMarker(frame.marker, current.viewHeight);
 
       const key = `${current.rideNumber}-${current.leg}`;
       if (current.isDriving) {
@@ -231,6 +237,7 @@ export function useRideMapPresenter(
       reportProgress,
       reportSeconds,
       reportWindow,
+      trackMarker,
       wasHidden,
     ],
   );
@@ -308,7 +315,9 @@ export function useRideMapPresenter(
     loadState,
     attempt,
     frameStats,
-    progress: isCurrent ? report.progress : progressAtStart(request.leg),
+    /** Null while the map is covered. */
+    marker: loadState === 'ready' ? marker : null,
+    progress: isCurrent ? report.progress : progressAtStart(request),
     advanceFrame,
     shouldPause,
     canPause,

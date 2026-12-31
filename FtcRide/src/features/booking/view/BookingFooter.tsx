@@ -20,7 +20,7 @@ export function BookingFooter({ booking }: FooterProps) {
         variant="lime"
       >
         <View style={styles.arrow}>
-          <Icon name="arrow" size={20} />
+          <Icon name="arrow" size={22} />
         </View>
       </Button>
     </View>
@@ -40,13 +40,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
   },
-  button: { justifyContent: 'space-between', minHeight: 58, paddingRight: 7 },
+  button: { justifyContent: 'space-between', minHeight: 64, paddingRight: 8 },
   arrow: {
     alignItems: 'center',
     backgroundColor: COLORS.dark,
-    borderRadius: 22,
-    height: 44,
+    borderRadius: 24,
+    height: 48,
     justifyContent: 'center',
-    width: 44,
+    width: 48,
   },
 });

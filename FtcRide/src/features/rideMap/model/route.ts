@@ -1,6 +1,5 @@
-import { blenderToWorld } from './coordinates';
 import { clamp, lerpVec3 } from './math';
-import type { BlenderPoint, Route, Vec3 } from './types';
+import type { Route, Vec3 } from './types';
 
 const MIN_ROUTE_POINTS = 2;
 
@@ -18,11 +17,10 @@ function accumulateDistances(points: readonly Vec3[]): number[] {
   return distances;
 }
 
-export function createRoute(blenderPoints: readonly BlenderPoint[]): Route {
-  if (blenderPoints.length < MIN_ROUTE_POINTS) {
+export function createRoute(points: readonly Vec3[]): Route {
+  if (points.length < MIN_ROUTE_POINTS) {
     throw new Error(`A route needs at least ${MIN_ROUTE_POINTS} points.`);
   }
-  const points = blenderPoints.map(blenderToWorld);
   const cumulativeDistances = accumulateDistances(points);
   return {
     points,

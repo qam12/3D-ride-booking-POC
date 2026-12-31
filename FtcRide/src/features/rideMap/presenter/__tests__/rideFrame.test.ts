@@ -1,16 +1,14 @@
 import { RIBBON } from '../../config/overlayConfig';
 import { ORBIT } from '../../config/cameraConfig';
-import { PICKUP_SPOT, RIDE_ROUTE, TIMETABLES } from '../../model/rideRoute';
+import { RIDE_WORLDS } from '../../model/rideRoute';
 import type { Vec3 } from '../../model/types';
 import { ribbonMatrix, ribbonStretch } from '../overlays';
 import type { RideFrame, RideInput } from '../rideFrame';
 import { advanceRide, createInput, INITIAL_FRAME_STATE } from '../rideFrame';
 
-const WORLD = {
-  route: RIDE_ROUTE,
-  pickup: PICKUP_SPOT,
-  timetables: TIMETABLES,
-};
+const WORLD = RIDE_WORLDS['korangi-ftc'];
+const OTHER_WORLD = RIDE_WORLDS['gora-korangi'];
+const TIMETABLES = WORLD.timetables;
 const FRAME = 1 / 60;
 const DRIVE: RideInput = {
   ...createInput('car'),
@@ -133,6 +131,20 @@ describe('overview', () => {
     expect(play(released, settled, start.state).isStill).toBe(true);
   });
 
+  it('moves smoothly to the other route, then rests again', () => {
+    const start = play(overview, 1);
+    const other: RideInput = { ...overview, routeId: 'gora-korangi' };
+    const first = advanceRide(start.state, other, FRAME, OTHER_WORLD);
+    expect(gap(first.eye, start.eye)).toBeLessThan(5);
+    expect([first.routeId, first.isStill]).toEqual(['gora-korangi', false]);
+    expect(first.distance).toBe(OTHER_WORLD.timetables.approach.leg.start);
+    let { state } = first;
+    for (let time = 0; time < 3; time += FRAME) {
+      ({ state } = advanceRide(state, other, FRAME, OTHER_WORLD));
+    }
+    expect(advanceRide(state, other, FRAME, OTHER_WORLD).isStill).toBe(true);
+  });
+
   it('flies into a new ride instead of jumping', () => {
     const start = play(overview, 1);
     const ride: RideInput = {
@@ -175,4 +187,18 @@ describe('ribbon', () => {
     expect(play({ ...DRIVE, isDriving: false }, 2).ribbon).toBeNull();
     expect(play(DRIVE, 3).ribbon).not.toBeNull();
   });
+});
+
+it('marks the vehicle only once the camera has reached the waiting car', () => {
+  const pickup = play(DRIVE, TIMETABLES.approach.durationSeconds + 1);
+  expect(pickup.marker).toBeNull();
+  const meet = { ...DRIVE, view: 'meet', isDriving: false } as const;
+  expect(play(meet, 0.1, pickup.state).marker).toBeNull();
+  const met = play(meet, 3, pickup.state);
+  expect(met.marker).not.toBeNull();
+  const wait = play({ ...meet, view: 'wait' }, 0.02, met.state);
+  expect(wait.marker?.x).toBeCloseTo(met.marker?.x ?? 0, 2);
+  expect(wait.marker?.y).toBeCloseTo(met.marker?.y ?? 0, 2);
+  const trip = { ...DRIVE, leg: 'trip' } as const;
+  expect(play(trip, 3, wait.state).marker).toBeNull();
 });

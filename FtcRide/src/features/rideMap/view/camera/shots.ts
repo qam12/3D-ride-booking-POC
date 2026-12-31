@@ -1,10 +1,11 @@
+import type { RouteId } from '../../../../model/routes/routes.data';
 import type { VehicleId } from '../../config/assetConfig';
 import type { CameraView } from '../../config/cameraConfig';
 import {
   CAMERA_MOTION,
   CHASE_SCALE,
   ORBIT,
-  OVERVIEW,
+  OVERVIEWS,
   PICKUP_VIEW,
   ROUTE_VIEWS,
 } from '../../config/cameraConfig';
@@ -71,6 +72,7 @@ function pickupShot(pickup: Vec3, seconds: number): Shot {
  */
 export function shotFor(
   view: CameraView,
+  routeId: RouteId,
   route: Route,
   distance: number,
   pickup: Vec3,
@@ -79,9 +81,10 @@ export function shotFor(
 ): Shot {
   'worklet';
   if (view === 'overview') {
-    const middle: Vec3 = [OVERVIEW.targetX, OVERVIEW.targetY, OVERVIEW.targetZ];
+    const overview = OVERVIEWS[routeId];
+    const middle: Vec3 = [overview.targetX, overview.targetY, overview.targetZ];
     return {
-      eye: [OVERVIEW.eyeX, OVERVIEW.eyeY, OVERVIEW.eyeZ],
+      eye: [overview.eyeX, overview.eyeY, overview.eyeZ],
       target: middle,
       pivot: middle,
     };

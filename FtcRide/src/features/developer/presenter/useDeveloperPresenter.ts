@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import type { RouteId } from '../../../model/routes/routes.data';
+import { DEFAULT_ROUTE_ID } from '../../../model/routes/routes.data';
 import type { VehicleId } from '../../rideMap/config/assetConfig';
 import type { CameraView } from '../../rideMap/config/cameraConfig';
 import { DEMO_SPEED } from '../../rideMap/config/vehicleConfig';
@@ -12,6 +14,8 @@ export function useDeveloperPresenter() {
   const [run, setRun] = useState(FIRST_RUN_NUMBER);
   const [vehicleId, setVehicleId] = useState<VehicleId>('car');
   const [view, setView] = useState<CameraView>('chase');
+  const [routeId, setRouteId] = useState<RouteId>(DEFAULT_ROUTE_ID);
+  const [showsPath, setShowsPath] = useState(false);
   const [leg, setLeg] = useState<LegId>('trip');
   const [isPlaying, setPlaying] = useState(true);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(DEMO_SPEED);
@@ -20,6 +24,8 @@ export function useDeveloperPresenter() {
     () => ({
       rideNumber: run,
       vehicleId,
+      routeId,
+      showsPath,
       view,
       leg,
       isDriving: isPlaying,
@@ -27,7 +33,7 @@ export function useDeveloperPresenter() {
       playbackSpeed,
       showsPin: leg === 'approach',
     }),
-    [isPlaying, leg, playbackSpeed, run, vehicleId, view],
+    [isPlaying, leg, playbackSpeed, routeId, run, showsPath, vehicleId, view],
   );
 
   return {
@@ -36,6 +42,11 @@ export function useDeveloperPresenter() {
     setPlaybackSpeed,
     setVehicleId,
     setView,
+    setRoute: (id: RouteId) => {
+      setRouteId(id);
+      setRun(current => current + 1);
+    },
+    togglePath: () => setShowsPath(isShown => !isShown),
     restart: () => setRun(current => current + 1),
     togglePlay: () => setPlaying(current => !current),
   };

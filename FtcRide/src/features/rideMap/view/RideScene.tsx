@@ -3,7 +3,9 @@ import { StyleSheet } from 'react-native';
 import type {
   Entity,
   FilamentModel,
+  MaterialInstance,
   RenderCallback,
+  TransformManager,
 } from 'react-native-filament';
 import {
   EnvironmentalLight,
@@ -15,6 +17,7 @@ import {
   useModel,
 } from 'react-native-filament';
 import { useSharedValue, Worklets } from 'react-native-worklets-core';
+import type { RouteId } from '../../../model/routes/routes.data';
 import type { VehicleId } from '../config/assetConfig';
 import { VEHICLE_ASSETS } from '../config/assetConfig';
 import { LENS } from '../config/cameraConfig';
@@ -29,7 +32,6 @@ import {
 import type { MapStyleId } from '../config/mapStyles';
 import { MAP_STYLES } from '../config/mapStyles';
 import { LIGHTING } from '../config/sceneConfig';
-import { DROP_OFF_SPOT, PICKUP_SPOT } from '../model/rideRoute';
 import { ribbonMatrix } from '../presenter/overlays';
 import type { RideFrame } from '../presenter/rideFrame';
 
@@ -91,6 +93,37 @@ function SwappableModel({ source, onChange }: SwappableModelProps) {
   return null;
 }
 
+/** Everything drawn along one route. The other route's shapes stay hidden. */
+interface RouteShapes {
+  readonly id: RouteId;
+  readonly ribbonMaterial: MaterialInstance;
+  readonly outline: Entity;
+  readonly line: Entity;
+  readonly path: Entity;
+}
+
+function placeRoute(
+  shapes: RouteShapes,
+  frame: RideFrame,
+  transformManager: TransformManager,
+) {
+  'worklet';
+  const isActive = shapes.id === frame.routeId;
+  const lineY = isActive && frame.showsRoute ? 0 : OUT_OF_SIGHT;
+  const pathY = isActive && frame.showsPath ? 0 : OUT_OF_SIGHT;
+  const ribbon = isActive ? frame.ribbon : null;
+  transformManager.setEntityPosition(shapes.outline, [0, lineY, 0], false);
+  transformManager.setEntityPosition(shapes.line, [0, lineY, 0], false);
+  transformManager.setEntityPosition(shapes.path, [0, pathY, 0], false);
+  if (ribbon !== null) {
+    shapes.ribbonMaterial.changeAlpha(ribbon.opacity);
+  }
+  shapes.ribbonMaterial.setMat3fParameter(
+    'baseColorUvMatrix',
+    ribbonMatrix(ribbon),
+  );
+}
+
 function useOverlays() {
   const { renderableManager } = useFilamentContext();
   const model = useModel(OVERLAYS_SOURCE);
@@ -107,18 +140,24 @@ function useOverlays() {
     };
     const material = (name: string) =>
       renderableManager.getMaterialInstanceAt(entity(name), 0);
+    const routeShapes = (id: RouteId): RouteShapes => ({
+      id,
+      ribbonMaterial: material(`Ribbon-${id}`),
+      outline: entity(`RouteOutline-${id}`),
+      line: entity(`RouteLine-${id}`),
+      path: entity(`Path-${id}`),
+    });
     return {
-      ribbonMaterial: material('Ribbon'),
       ring: entity('Ring'),
       ringMaterial: material('Ring'),
       pin: entity('Pin'),
       shadow: entity('Shadow'),
       disc: entity('Disc'),
       endPin: entity('EndPin'),
-      routeOutline: entity('RouteOutline'),
-      routeLine: entity('RouteLine'),
       ground: entity('Ground'),
       groundMaterial: material('Ground'),
+      korangi: routeShapes('korangi-ftc'),
+      gora: routeShapes('gora-korangi'),
     };
   }, [model, renderableManager]);
 }
@@ -184,7 +223,8 @@ function SceneContent(props: RideSceneProps) {
       }
 
       const frame = advanceFrame(timeSinceLastFrame);
-      const { pose, eye, target, ribbon, ring, showsPin, showsRoute } = frame;
+      const { pose, eye, target, ring, showsPin, showsRoute } = frame;
+      const { pickup, dropOff } = frame;
       camera.lookAt(
         [eye[0], eye[1], eye[2]],
         [target[0], target[1], target[2]],
@@ -250,7 +290,7 @@ function SceneContent(props: RideSceneProps) {
         } else if (ring !== null) {
           pinScale = PIN_SCALE.pickup;
         }
-        const pinY = showsPin || showsRoute ? PICKUP_SPOT[1] : OUT_OF_SIGHT;
+        const pinY = showsPin || showsRoute ? pickup[1] : OUT_OF_SIGHT;
         transformManager.setEntityScale(
           pin,
           [pinScale, pinScale, pinScale],
@@ -258,7 +298,7 @@ function SceneContent(props: RideSceneProps) {
         );
         transformManager.setEntityPosition(
           pin,
-          [PICKUP_SPOT[0], pinY, PICKUP_SPOT[2]],
+          [pickup[0], pinY, pickup[2]],
           true,
         );
         transformManager.setEntityScale(
@@ -269,22 +309,14 @@ function SceneContent(props: RideSceneProps) {
         const routeY = showsRoute ? 0 : OUT_OF_SIGHT;
         transformManager.setEntityPosition(
           overlays.endPin,
-          [DROP_OFF_SPOT[0], DROP_OFF_SPOT[1] + routeY, DROP_OFF_SPOT[2]],
+          [dropOff[0], dropOff[1] + routeY, dropOff[2]],
           true,
         );
-        transformManager.setEntityPosition(
-          overlays.routeOutline,
-          [0, routeY, 0],
-          false,
-        );
-        transformManager.setEntityPosition(
-          overlays.routeLine,
-          [0, routeY, 0],
-          false,
-        );
+        placeRoute(overlays.korangi, frame, transformManager);
+        placeRoute(overlays.gora, frame, transformManager);
         const radius = ring === null ? 1 : ring.radius;
         const ringY =
-          ring === null ? OUT_OF_SIGHT : PICKUP_SPOT[1] + PICKUP_RING.height;
+          ring === null ? OUT_OF_SIGHT : pickup[1] + PICKUP_RING.height;
         transformManager.setEntityScale(
           overlays.ring,
           [radius, 1, radius],
@@ -292,7 +324,7 @@ function SceneContent(props: RideSceneProps) {
         );
         transformManager.setEntityPosition(
           overlays.ring,
-          [PICKUP_SPOT[0], ringY, PICKUP_SPOT[2]],
+          [pickup[0], ringY, pickup[2]],
           true,
         );
         const { discRadius } = PICKUP_RING;
@@ -303,19 +335,12 @@ function SceneContent(props: RideSceneProps) {
         );
         transformManager.setEntityPosition(
           overlays.disc,
-          [PICKUP_SPOT[0], ringY, PICKUP_SPOT[2]],
+          [pickup[0], ringY, pickup[2]],
           true,
         );
         if (ring !== null) {
           overlays.ringMaterial.changeAlpha(ring.opacity);
         }
-        if (ribbon !== null) {
-          overlays.ribbonMaterial.changeAlpha(ribbon.opacity);
-        }
-        overlays.ribbonMaterial.setMat3fParameter(
-          'baseColorUvMatrix',
-          ribbonMatrix(ribbon),
-        );
       }
 
       if (shouldPause(frame.isStill)) {
